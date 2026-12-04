@@ -11,3 +11,8 @@
 - 檢查規則：`node rules-test.mjs`
 
 原本放在 hong-river-20261117/liangdao/，2026-12-04 搬到這個獨立倉庫。
+
+## 單一檔案版（帶到學校電腦、直接雙擊打開）
+
+`node build-single.mjs <node_modules 路徑> 無名之戰二_糧道_立體單機版.html`（node_modules 要有 esbuild、three@0.128.0、qrcode-generator@1.4.4）。
+產生的檔案把立體地圖、three.js、講解動畫都包在裡面：不用網路也能玩「對電腦」立體版。課堂連線對戰仍要網路，條碼指向網路版。

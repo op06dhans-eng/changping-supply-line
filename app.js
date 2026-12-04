@@ -95,7 +95,7 @@ function reviewTable(fin) {
   return `<div class="scroll"><table><tr><th rowspan="2">回合</th><th colspan="3" class="tagR">紅軍</th><th colspan="3" class="tagB">藍軍</th></tr><tr><th>兵力</th><th>存糧</th><th>糧道</th><th>兵力</th><th>存糧</th><th>糧道</th></tr>
   ${fin.hist.map(h => `<tr><td>${h.turn}</td>${cell(h, 'red')}${cell(h, 'blue')}</tr>`).join('')}</table></div>`;
 }
-const STORYBTN = window.LD_BUNDLED ? '' : '<button class="btn go" data-story="1">③ 播放講解動畫</button>';
+const STORYBTN = window.LD_BUNDLED && !window.LD_SCENE ? '' : '<button class="btn go" data-story="1">③ 播放講解動畫</button>';
 const REVEAL = `<div class="card"><h2>這一仗的原型：長平之戰（西元前 260 年）</h2>
 <p><span class="tagR">紅軍是秦軍</span>，<span class="tagB">藍軍是趙軍</span>。兩軍在長平築壘對峙。趙將廉頗堅壁不出，秦軍攻不下來；趙王嫌他怯戰，改派趙括。趙括一到就出壘進攻。</p>
 <p>秦將白起假裝敗退，把趙軍引到秦軍壁壘前，另外派出兩支奇兵：<b>二萬五千人繞到趙軍背後，五千騎兵插進趙軍與壁壘之間</b>，趙軍被切成兩段，糧道斷絕。秦王聽說趙軍糧道已斷，親自到河內，徵發十五歲以上的男子全數趕赴長平，攔截趙國的援軍與糧食。</p>
@@ -165,7 +165,8 @@ if (WIDE || innerWidth >= 900) $('#side').prepend(capEl);   // 寬螢幕：字�
 // 立體地圖是另一頁 scene.html，放在 #map3 裡的內嵌框（iframe）。平面地圖照常畫在 #mapbox（只是藏起來），
 // 這樣點選、下令的程式完全不用改：立體地圖上的輕點，會轉成平面地圖同一個點位的點擊。載入失敗就自動退回平面地圖。
 const V3 = (() => {
-  const can = location.protocol !== 'file:' && !window.LD_BUNDLED && !!window.WebGLRenderingContext;
+  // 單一檔案版（LD_SCENE：立體地圖整頁內嵌在檔案裡）直接打開也能用立體地圖
+  const can = !!window.WebGLRenderingContext && (!!window.LD_SCENE || (location.protocol !== 'file:' && !window.LD_BUNDLED));
   const saved = (() => { try { return localStorage.getItem('ld:view'); } catch (e) { return null; } })();
   // 一律先用立體地圖（不看上次的選擇）；對電腦模式不給切換，只有載入失敗才退回平面。老師頁可加 ?v=2d 改用平面
   let on = can && (!!SOLO || params.get('v') !== '2d');
@@ -178,7 +179,7 @@ const V3 = (() => {
   const flush = () => { if (!on || !ready || hold || !last) return; const j = JSON.stringify(last); if (j === sent) return; sent = j; post({ t: 'state', st: last }); };
   const sync = () => {
     btn.textContent = on ? '切到平面' : '切到立體'; document.body.classList.toggle('v3on', on); box.hidden = !on || !shown;
-    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; fr.src = 'scene.html?game=1&v=34'; box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
+    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; sceneSrc(fr, 'game=1', 'v=34'); box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
   };
   const fail = () => { if (!on) return; on = false; clearTimeout(tmr); clearTimeout(dog); if (fr) { fr.remove(); fr = null; } sync(); toast('立體地圖沒有載入成功，已改用平面地圖', '#52606d'); const f = onPlayed; onPlayed = null; f && f(false); };
   btn.onclick = () => { if (onPlayed) return toast('演出中，等這一回合播完再切換', '#52606d'); on = !on; try { localStorage.setItem('ld:view', on ? '3d' : '2d'); } catch (e) { } sent = ''; sync(); flush(); };
@@ -198,10 +199,12 @@ const V3 = (() => {
       return new Promise(res => { onStep = cap; onPlayed = ok => { onStep = null; ctl._res = null; res(ok); }; ctl._res = () => post({ t: ctl.stop ? 'skip' : 'next' }); clearTimeout(dog); if (!noDog) dog = setTimeout(fail, 30000); post({ t: 'play', label, steps, before, after, manual: !!ctl.manual }); }); },
   };
 })();
+// 內嵌框載入 scene.html；單一檔案版改用檔案裡的整頁內容（srcdoc），網址參數由 __LDQ 帶進去
+function sceneSrc(f, qs, v) { if (window.LD_SCENE) f.srcdoc = window.LD_SCENE.replace('__LDQ__', qs); else f.src = `scene.html?${qs}&${v}`; }
 // 講解動畫：蓋滿整個畫面的內嵌框，右上角可關閉
 document.addEventListener('click', e => {
   if (!e.target.closest('[data-story]')) return; stopPlayback();
-  const ov = document.createElement('div'); ov.id = 'storyov'; ov.innerHTML = '<iframe src="scene.html?story=1&v=29" title="長平之戰講解動畫" allowfullscreen></iframe><button id="storyx">✕ 關閉動畫</button>';
+  const ov = document.createElement('div'); ov.id = 'storyov'; ov.innerHTML = '<iframe title="長平之戰講解動畫" allowfullscreen></iframe><button id="storyx">✕ 關閉動畫</button>'; sceneSrc(ov.querySelector('iframe'), 'story=1', 'v=29');
   document.body.appendChild(ov); ov.querySelector('#storyx').onclick = () => ov.remove();
 });
 function renderMap(o) { mapbox.innerHTML = o ? boardSvg(o) : ''; V3.push(o); }
