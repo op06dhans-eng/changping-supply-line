@@ -263,7 +263,8 @@ function army(id, side, node, ni, nc, name, o = {}) {
   const A = ARM[id] = { side, objs, lab, node, x: cx, z: cz, ni, nc, name, up: o.up || 0 }; setPos(A, cx, cz);
   if (o.gray) grayOut(id); return A;
 }
-const setPos = (A, x, z) => { A.x = x; A.z = z; G.place(A.objs, x, z); A.lab.position.set(x, G.Y(x, z) + (A.node.endsWith('C') ? 5.4 : 4.2) + (A.up || 0), z); };
+const setPos = (A, x, z) => { const dx = x - A.x, dz = z - A.z; if (dx * dx + dz * dz > 1e-6) { const hd = Math.atan2(-dz, dx); for (const o of A.objs) if (o.userData && o.userData.face != null) o.rotation.y = hd + o.userData.face; }   // 走的時候臉朝前進方向
+  A.x = x; A.z = z; G.place(A.objs, x, z); A.lab.position.set(x, G.Y(x, z) + (A.node.endsWith('C') ? 5.4 : 4.2) + (A.up || 0), z); };
 function kill(id) { const A = ARM[id]; if (!A) return; for (const o of [...A.objs, A.lab]) G.scrap(o); delete ARM[id]; }
 function relabel(id, name, col) { const A = ARM[id]; G.scrap(A.lab); A.lab = G.pillSprite(name, col || TEAMC[A.side]); A.lab.scale.multiplyScalar(1.3); A.name = name; scene.add(A.lab); setPos(A, A.x, A.z); }
 const GRAY = new THREE.MeshLambertMaterial({ color: 0x8a8a86 });

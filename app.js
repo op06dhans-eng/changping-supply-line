@@ -84,6 +84,10 @@ async function runPlayback(box, capEl, lines, label, draw, nm = s => SN[s], lab 
 }
 const stopPlayback = () => { const c = runPlayback.ctl; if (c) { c.stop = true; c._res && c._res(); } };
 // ====================== 共用的小元件 ======================
+// 網頁內的確認框（有些瀏覽器或內嵌頁面會擋掉 confirm()，直接回答「取消」）
+function askYes(msg) { return new Promise(res => { const w = document.createElement('div'); w.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+  w.innerHTML = `<div style="background:#fbf7ee;color:#1f2933;max-width:420px;width:100%;border-radius:14px;padding:20px 18px;box-shadow:0 10px 40px rgba(0,0,0,.4);font-size:17px;line-height:1.6"><div style="white-space:pre-line">${esc(msg)}</div><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button data-y="0" style="min-height:44px;padding:0 18px;border-radius:10px;border:1px solid #b9a98a;background:#fff;font-size:16px">取消</button><button data-y="1" style="min-height:44px;padding:0 18px;border-radius:10px;border:0;background:#b3261e;color:#fff;font-weight:700;font-size:16px">確定送出</button></div></div>`;
+  w.addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (!b && e.target !== w) return; w.remove(); res(!!b && b.dataset.y === '1'); }); document.body.appendChild(w); }); }
 const units = (i, c) => [i ? `步卒 ${i}` : '', c ? `騎兵 ${c}` : ''].filter(Boolean).join('、') || '沒有部隊';
 const repList = lines => (lines.length ? `<ul class="rep">${lines.map(l => `<li>${esc(l.t)}</li>`).join('')}</ul>` : '<div class="sub">這一回合沒有戰事。</div>');
 const noMoves = lines => lines.filter(l => !(l.m && l.m.k === 'move'));
@@ -179,7 +183,7 @@ const V3 = (() => {
   const flush = () => { if (!on || !ready || hold || !last) return; const j = JSON.stringify(last); if (j === sent) return; sent = j; post({ t: 'state', st: last }); };
   const sync = () => {
     btn.textContent = on ? '切到平面' : '切到立體'; document.body.classList.toggle('v3on', on); box.hidden = !on || !shown;
-    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; sceneSrc(fr, 'game=1', 'v=34'); box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
+    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; sceneSrc(fr, 'game=1', 'v=36'); box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
   };
   const fail = () => { if (!on) return; on = false; clearTimeout(tmr); clearTimeout(dog); if (fr) { fr.remove(); fr = null; } sync(); toast('立體地圖沒有載入成功，已改用平面地圖', '#52606d'); const f = onPlayed; onPlayed = null; f && f(false); };
   btn.onclick = () => { if (onPlayed) return toast('演出中，等這一回合播完再切換', '#52606d'); on = !on; try { localStorage.setItem('ld:view', on ? '3d' : '2d'); } catch (e) { } sent = ''; sync(); flush(); };
@@ -204,7 +208,7 @@ function sceneSrc(f, qs, v) { if (window.LD_SCENE) f.srcdoc = window.LD_SCENE.re
 // 講解動畫：蓋滿整個畫面的內嵌框，右上角可關閉
 document.addEventListener('click', e => {
   if (!e.target.closest('[data-story]')) return; stopPlayback();
-  const ov = document.createElement('div'); ov.id = 'storyov'; ov.innerHTML = '<iframe title="長平之戰講解動畫" allowfullscreen></iframe><button id="storyx">✕ 關閉動畫</button>'; sceneSrc(ov.querySelector('iframe'), 'story=1', 'v=29');
+  const ov = document.createElement('div'); ov.id = 'storyov'; ov.innerHTML = '<iframe title="長平之戰講解動畫" allowfullscreen></iframe><button id="storyx">✕ 關閉動畫</button>'; sceneSrc(ov.querySelector('iframe'), 'story=1', 'v=31');
   document.body.appendChild(ov); ov.querySelector('#storyx').onclick = () => ov.remove();
 });
 function renderMap(o) { mapbox.innerHTML = o ? boardSvg(o) : ''; V3.push(o); }
@@ -471,7 +475,7 @@ if (role === 'red' || role === 'blue') {
     try {
       if (b.dataset.a === 'send') {
         const cp = R.CAMP[me], r = remain(cp), comingHome = orders.some(o => o.path[o.path.length - 1] === cp);
-        if (r.inf + r.cav <= 0 && !comingHome && !confirm('注意：送出後我方本陣將無人防守。\n敵軍只要進入本陣，我方立即戰敗。\n\n確定要送出這些命令嗎？')) { toast('已取消送出，可以調整命令', 'var(--warn)'); return; }
+        if (r.inf + r.cav <= 0 && !comingHome && !(await askYes('注意：送出後我方本陣將無人防守。\n敵軍只要進入本陣，我方立即戰敗。\n\n確定要送出這些命令嗎？'))) { toast('已取消送出，可以調整命令', 'var(--warn)'); return; }
         sel = null; toast(`第 ${v.turn} 回合命令已送出`); await net.set(`orders/${me}`, { gid: v.gid, turn: v.turn, o: orders, at: Date.now() }); }
       else { await net.set(`orders/${me}`, null); toast('已收回，可以重新下令', 'var(--warn)'); }
     } finally { busy = false; }
